@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kenitra Wiring – Operational excellence</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+
+  <div class="frame">
+    <nav class="rail" aria-label="Sheets">
+      <div class="mark">
+        <span class="mark-lear">LEAR</span>
+        <span class="mark-site">Kenitra Wiring<br>Continuous improvement</span>
+      </div>
+      <ol class="sheets" id="sheetList"></ol>
+      <a class="rail-entry" href="#/update" id="entryLink">Update data</a>
+    </nav>
+
+    <main class="sheet" id="main">
+      <header class="sheet-head">
+        <h1 class="view-title" id="viewTitle">Scorecard</h1>
+        <dl class="titleblock" id="titleBlock"></dl>
+      </header>
+      <div class="view" id="view" tabindex="-1"></div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/entry.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
