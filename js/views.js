@@ -66,6 +66,15 @@
 
   function countBy(rows, st) { return rows.filter((r) => r.st === st).length; }
 
+  // Stat card for an actual-of-target figure, coloured by its status.
+  function ofTarget(label, a, t, unit, note) {
+    return {
+      label, value: num(a) + '<span class="fact-of"> / ' + num(t) + (unit ? ' ' + esc(unit) : '') + '</span>',
+      st: M.status(a, t), badge: pct(M.ratio(a, t)), note: note || ''
+    };
+  }
+  const shareSt = (n, of) => (of > 0 && n >= of ? 'on' : n > 0 ? 'risk' : 'off');
+
   /* ---------- Scorecard, with edit mode for each department ---------- */
 
   const val = (inp) => (inp.value === '' || isNaN(+inp.value) ? 0 : +inp.value);
@@ -81,7 +90,7 @@
       const s = M.savings('CI SAVINGS');
       rows.push({ key: 'ciSavings', group: 'Savings', name: 'CI documented savings (OIP)', sheet: 'savings', a: s.ytdA, t: s.ytdF, st: s.st,
         numbers: '<span class="at"><b>' + money(s.ytdA) + '</b><span class="at-of"> / ' + money(s.ytdF) + '</span></span>',
-        note: editing ? 'Monthly savings are edited on Update data' : 'YTD actual against forecast for the ' + s.months + ' months reported' });
+        note: editing ? 'Monthly savings are edited on Data entry' : 'YTD actual against forecast for the ' + s.months + ' months reported' });
     }
     M.KPIS.forEach((k) => {
       const p = M.pair(dept, k.key);
@@ -120,7 +129,7 @@
 
     const list = groups.map((g) => {
       const items = rows.filter((r) => r.group === g).map((r) =>
-        '<li class="kpi' + (editing && r.key !== 'ciSavings' ? ' is-edit' : '') + '" data-key="' + r.key + '">' +
+        '<li class="kpi' + (editing && r.key !== 'ciSavings' ? ' is-edit' : '') + '" data-key="' + r.key + '" data-st="' + r.st + '">' +
         '<a class="kpi-name" href="#/' + r.sheet + '">' + esc(r.name) + '</a>' +
         '<span class="kpi-wire">' + wire(r.a, r.t) + '</span>' +
         '<span class="kpi-num">' + (editing ? editNumbers(r) : r.numbers) + '</span>' +
@@ -131,8 +140,6 @@
       return '<li class="kpi-group"><h3>' + esc(g) + '</h3><ul>' + items + '</ul></li>';
     }).join('');
 
-    const options = '<option value="plant"' + (isPlant ? ' selected' : '') + '>Whole plant</option>' +
-      M.DEPTS.map((d) => '<option value="' + esc(d.id) + '"' + (d.id === dept ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('');
     const who = isPlant ? 'plant targets' : M.deptName(dept) + ' figures';
 
     const head =
@@ -140,29 +147,24 @@
         '<p class="verdict">' + on + ' of ' + scored.length + ' indicators on target' +
         '<span class="verdict-rest">' + risk + ' at risk, ' + off + ' off target</span></p>' +
         '<div class="lead-tools">' +
-          '<label class="field inline"><span>Department</span><select id="deptPick"' + (editing ? ' disabled' : '') + '>' + options + '</select></label>' +
-          (editing ? '' : '<a class="btn" href="' + base + (isPlant ? '?' : '&') + 'edit=1" id="editBtn">' + (isPlant ? 'Edit plant targets' : 'Edit figures') + '</a>') +
+          '<span class="legend-chips">' + tag('on', 'On target, 100% or more') + tag('risk', 'At risk, 50–99%') + tag('off', 'Off target, under 50%') + '</span>' +
+          (editing ? '' : '<a class="btn primary" href="' + base + (isPlant ? '?' : '&') + 'edit=1" id="editBtn">' + (isPlant ? 'Edit plant targets' : 'Edit ' + esc(M.deptName(dept)) + ' figures') + '</a>') +
         '</div>' +
       '</div>';
 
-    const legend = '<div class="legend" aria-hidden="true"><span class="legend-wire">' + wire(0.6, 1) + '</span> Wire runs to the share of target reached; the upright mark is 100%.</div>';
 
     const html = editing
       ? head + '<form id="editForm" class="edit-form" novalidate>' +
-          '<p class="edit-intro">Editing ' + esc(who) + '. ' + (isPlant ? 'Plant actuals are the sum of departments.' : 'Actual first, then target.') + ' The wires update as you type; nothing is saved until you press Save.</p>' +
+          '<p class="edit-intro">Editing ' + esc(who) + '. ' + (isPlant ? 'Plant actuals are the sum of departments.' : 'Actual first, then target.') + ' The bars update as you type; nothing is saved until you press Save.</p>' +
           '<ol class="kpis">' + list + '</ol>' +
           '<div class="edit-bar"><span class="edit-bar-text">Editing ' + esc(who) + '</span>' +
           '<a class="btn" href="' + base + '">Cancel</a><button type="submit" class="btn primary">Save ' + esc(who) + '</button></div>' +
         '</form>'
-      : head + legend + '<ol class="kpis">' + list + '</ol>';
+      : head + '<ol class="kpis">' + list + '</ol>';
 
     return {
       html,
       mount(root) {
-        const pickEl = root.querySelector('#deptPick');
-        pickEl.addEventListener('change', (e) => {
-          location.hash = e.target.value === 'plant' ? '#/scorecard' : '#/scorecard?dept=' + encodeURIComponent(e.target.value);
-        });
         if (!editing) return;
 
         const form = root.querySelector('#editForm');
@@ -183,6 +185,7 @@
           li.querySelector('.kpi-wire').innerHTML = wire(a, t);
           li.querySelector('.kpi-pct').textContent = t > 0 ? pct(a / t) : '–';
           li.querySelector('.kpi-st').innerHTML = tag(st);
+          li.dataset.st = st;
           li.classList.add('changed');
         });
         form.addEventListener('submit', (e) => {
@@ -255,7 +258,12 @@
     const top = Math.ceil(Math.max(1, ...vals) / step) * step;
     const y = (v) => m.t + ih - (v / top) * ih;
     const band = iw / 12;
-    const bw = Math.min(26, band * 0.46);
+    const bw = Math.min(16, band * 0.3);
+    const roundTop = (x, top, w) => {
+      const h = Math.max(0, y(0) - top), r = Math.min(3, h, w / 2);
+      return '<path d="M' + x + ',' + y(0) + 'V' + (top + r) + 'Q' + x + ',' + top + ' ' + (x + r) + ',' + top +
+        'H' + (x + w - r) + 'Q' + (x + w) + ',' + top + ' ' + (x + w) + ',' + (top + r) + 'V' + y(0) + 'Z"';
+    };
     let g = '';
     for (let v = 0; v <= top + 1e-9; v += step) {
       g += '<line class="gridline" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
@@ -267,12 +275,8 @@
       const f = +s.forecast[i] || 0;
       const rep = M.reported(s.actual[i]);
       const a = rep ? +s.actual[i] : null;
-      if (rep && a > 0) {
-        const h = Math.max(0, y(0) - y(a)), x = cx - bw / 2, r = Math.min(4, h, bw / 2);
-        marks += '<path class="bar" d="M' + x + ',' + y(0) + 'V' + (y(a) + r) + 'Q' + x + ',' + y(a) + ' ' + (x + r) + ',' + y(a) +
-          'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y(a) + ' ' + (x + bw) + ',' + (y(a) + r) + 'V' + y(0) + 'Z"/>';
-      }
-      marks += '<line class="fc" x1="' + (cx - bw / 2 - 5) + '" x2="' + (cx + bw / 2 + 5) + '" y1="' + y(f) + '" y2="' + y(f) + '"/>';
+      if (f > 0) marks += roundTop(cx - bw - 1, y(f), bw) + ' class="fc"/>';
+      if (rep && a > 0) marks += roundTop(cx + 1, y(a), bw) + ' class="bar"/>';
       marks += '<text class="axis" x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle">' + mo + '</text>';
       const label = mo + ': actual ' + (rep ? money(a) : 'not reported') + ', forecast ' + money(f) +
         (rep ? ', variance ' + signed(a - f, (v) => money(v)) : '');
@@ -323,22 +327,25 @@
         '</td><td>' + tag(x.st) + '</td></tr>').join('') + '</tbody></table></div>';
 
     const lastMonth = s.last >= 0 ? M.MONTHS[s.last] : null;
-    const html =
+    const streamCards = facts(all.map((x) => ({
+      label: x.name + ' YTD', value: money(x.ytdA, 2), st: x.st,
+      badge: x.stream === 'Projects Savings' ? pct(x.achievement) : signed(x.variancePct, pct),
+      note: 'Forecast ' + money(x.ytdF, 2) + ' (' + signed(x.variance, (v) => money(v, 2)) + ')'
+    })));
+    const html = streamCards +
       '<div class="seg" role="group" aria-label="Savings stream">' + M.STREAMS.map((x) =>
         '<button type="button" class="seg-btn" data-stream="' + esc(x) + '" aria-pressed="' + (x === savingsStream) + '">' + esc(M.STREAM_NAMES[x]) + '</button>').join('') +
       '</div>' +
-      facts([
-        { label: 'YTD actual', value: money(s.ytdA), note: s.months + ' months reported' + (lastMonth ? ', last ' + lastMonth : '') },
+      section('Monthly forecast against actual, ' + esc(s.name), facts([
+        { label: 'YTD actual', value: money(s.ytdA), st: s.st, badge: signed(s.variancePct, pct), note: s.months + ' months reported' + (lastMonth ? ', last ' + lastMonth : '') },
         { label: 'YTD forecast', value: money(s.ytdF), note: 'Same months only' },
-        { label: 'Variance', value: signed(s.variance, (v) => money(v)), note: signed(s.variancePct, pct) + ' against forecast' },
-        { label: 'Full-year forecast', value: money(s.full), note: 'All 12 months' },
-        { label: 'Status', value: tag(s.st), note: pct(s.achievement) + ' of YTD forecast' }
-      ]) +
-      section('Monthly actual against forecast', '<div class="chart-wrap"><div class="chart-box" id="savingsChart"></div><div class="chart-tip" id="chartTip" hidden></div></div>', {
-        aside: '<span class="swatch-bar"></span>Actual <span class="swatch-tick"></span>Forecast'
+        { label: 'Variance', value: signed(s.variance, (v) => money(v)), st: s.variance >= 0 ? 'on' : 'off', note: signed(s.variancePct, pct) + ' against forecast' },
+        { label: 'Full-year forecast', value: money(s.full), note: 'All 12 months' }
+      ]) + '<div class="chart-wrap"><div class="chart-box" id="savingsChart"></div><div class="chart-tip" id="chartTip" hidden></div></div>', {
+        aside: '<span class="swatch-fc"></span>Forecast <span class="swatch-bar"></span>Actual'
       }) +
       section('Month by month, k$', table, {
-        lede: 'A month counts as reported once it has an actual, even if that actual is 0. Leave a month blank in Update data while it is still open.'
+        lede: 'A month counts as reported once it has an actual, even if that actual is 0. Leave a month blank in Data entry while it is still open.'
       }) +
       section('All streams, year to date', summary);
 
@@ -365,8 +372,8 @@
       const rep = M.reported(s.actual[i]);
       const a = rep ? +s.actual[i] : null, f = +s.forecast[i] || 0;
       tip.innerHTML = '<b>' + M.MONTHS[i] + ' 2026</b>' +
+        '<span><i class="swatch-fc"></i>Forecast <em>' + money(f) + '</em></span>' +
         '<span><i class="swatch-bar"></i>Actual <em>' + (rep ? money(a) : 'not reported') + '</em></span>' +
-        '<span><i class="swatch-tick"></i>Forecast <em>' + money(f) + '</em></span>' +
         (rep ? '<span>Variance <em>' + signed(a - f, (v) => money(v)) + (f > 0 ? ' (' + signed((a - f) / f, pct) + ')' : '') + '</em></span>' : '');
       tip.hidden = false;
       const bx = box.getBoundingClientRect(), rx = rect.getBoundingClientRect();
@@ -403,16 +410,16 @@
       '<tr><th scope="row">Plant score</th><td class="muted">As audited</td>' + f.weeks.map((w) => cell(w.plant)).join('') + '<td></td></tr>';
 
     const html = (sm ? facts([
-      { label: 'Plant score, ' + sm.week, value: M.reported(sm.plant) ? num(sm.plant) + '%' : '–', note: 'Bronze target ' + f.target + '%' },
-      { label: 'Zone average, ' + sm.week, value: num(sm.avg, 1) + '%', note: sm.zonesScored + ' zones audited' },
-      { label: 'Zones at target', value: sm.atTarget + ' of ' + sm.zonesScored, note: tag(sm.atTarget === sm.zonesScored ? 'on' : sm.atTarget ? 'risk' : 'off') },
+      { label: 'Plant score, ' + sm.week, value: M.reported(sm.plant) ? num(sm.plant) + '%' : '–', st: M.fiveSStatus(sm.plant, f.target), badge: 'Target ' + f.target + '%', note: 'Bronze level' },
+      { label: 'Zone average, ' + sm.week, value: num(sm.avg, 1) + '%', st: M.fiveSStatus(sm.avg, f.target), note: sm.zonesScored + ' zones audited' },
+      { label: 'Zones at target', value: sm.atTarget + '<span class="fact-of"> / ' + sm.zonesScored + '</span>', st: sm.atTarget === sm.zonesScored ? 'on' : 'off', badge: sm.atTarget === sm.zonesScored ? 'On target' : 'Off target', note: '75% or more' },
       { label: 'Lowest and highest', value: num(sm.lowest.scores[sm.i]) + '% – ' + num(sm.highest.scores[sm.i]) + '%', note: esc(sm.lowest.zone) + ' lowest' },
-      { label: 'Below zone average', value: sm.weak.length + ' of ' + sm.zonesScored, note: 'Red edge in the table' }
+      { label: 'Below zone average', value: sm.weak.length + '<span class="fact-of"> / ' + sm.zonesScored + '</span>', st: sm.weak.length ? 'risk' : 'on', note: 'Red edge in the table' }
     ]) : '<p class="empty">No 5S scores entered yet.</p>') +
       section('Audit scores by zone', '<div class="table-wrap"><table class="grid heat"><thead>' + head + '</thead><tbody>' + body +
         '</tbody><tfoot>' + foot + '</tfoot></table></div>', {
         lede: 'On target at ' + f.target + '% or more, at risk within 10 points below, off target under that. ' +
-          (f.partial ? esc(f.partial.week) + ' has ' + f.partial.count + ' of ' + f.zones.length + ' zones entered; the summary above moves to it once all are in.' : 'Enter the next week in Update data.')
+          (f.partial ? esc(f.partial.week) + ' has ' + f.partial.count + ' of ' + f.zones.length + ' zones entered; the summary above moves to it once all are in.' : 'Enter the next week in Data entry.')
       });
     return { html };
   }
@@ -424,9 +431,9 @@
     const p = M.pair('plant', 'leanHrs');
     const top = [...rows].sort((x, y) => y.a - x.a)[0];
     const html = facts([
-      { label: 'Plant hours', value: num(p.a) + ' h', note: 'of ' + num(p.t) + ' h, ' + pct(M.ratio(p.a, p.t)) },
-      { label: 'Departments on target', value: countBy(rows, 'on') + ' of ' + rows.filter((r) => r.t > 0).length, note: 'Achieved 100% or more' },
-      { label: 'Departments at 0 h', value: String(rows.filter((r) => r.t > 0 && r.a === 0).length), note: 'Nothing logged yet' },
+      ofTarget('Plant hours', p.a, p.t, 'h', 'Plant total'),
+      { label: 'Departments on target', value: countBy(rows, 'on') + '<span class="fact-of"> / ' + rows.filter((r) => r.t > 0).length + '</span>', st: shareSt(countBy(rows, 'on'), rows.filter((r) => r.t > 0).length), note: 'Achieved 100% or more' },
+      { label: 'Departments at 0 h', value: String(rows.filter((r) => r.t > 0 && r.a === 0).length), st: rows.some((r) => r.t > 0 && r.a === 0) ? 'off' : 'on', note: 'Nothing logged yet' },
       { label: 'Largest contributor', value: esc(top.name), note: num(top.a) + ' h, ' + pct(p.a ? top.a / p.a : null) + ' of plant hours' },
       { label: 'Hours still to deliver', value: num(Math.max(0, p.t - p.a)) + ' h', note: 'Plant target minus actual' }
     ]) + section('Hours by department', singleTable('leanHrs'));
@@ -442,13 +449,13 @@
       { key: 'sugImpl', label: 'Implemented' }
     ];
     const pend = M.state.pendingSuggestions || [];
-    const f = metrics.map((m) => { const p = M.pair('plant', m.key); return { label: m.label, value: num(p.a), note: 'of ' + num(p.t) + ', ' + pct(M.ratio(p.a, p.t)) + ' ' + U.glyph(M.status(p.a, p.t)) }; });
-    f.push({ label: 'Pending approval', value: String(pend.length), note: 'Listed below' });
+    const f = metrics.map((m) => { const p = M.pair('plant', m.key); return ofTarget(m.label, p.a, p.t, '', 'Plant total'); });
+    f.push({ label: 'Pending approval', value: String(pend.length), st: pend.length ? 'risk' : 'on', badge: pend.length ? 'Priority items' : 'None', note: 'Listed below' });
     const list = pend.length ? '<ul class="cards-plain">' + pend.map((s) =>
       '<li><span class="cp-dept">' + esc(s.dept) + '</span><h3>' + esc(s.title) + '</h3>' +
       (s.problem ? '<p><span class="cp-k">Problem</span>' + esc(s.problem) + '</p>' : '') +
       (s.proposal ? '<p><span class="cp-k">Proposal</span>' + esc(s.proposal) + '</p>' : '') + '</li>').join('') + '</ul>'
-      : '<p class="empty">No suggestions waiting for approval. Log one in Update data.</p>';
+      : '<p class="empty">No suggestions waiting for approval. Log one in Data entry.</p>';
     const html = facts(f) +
       section('By department', multiTable(metrics, 'sugImpl')) +
       section('Waiting for approval', list, { lede: 'From the suggestion programme\'s pending-approval list, in the words they were submitted with.' });
@@ -462,10 +469,10 @@
     const p = M.pair('plant', 'lipt');
     const ranked = [...rows].filter((r) => r.t > 0).sort((x, y) => y.r - x.r);
     const html = facts([
-      { label: 'Teams completed', value: num(p.a), note: 'of ' + num(p.t) + ', ' + pct(M.ratio(p.a, p.t)) },
-      { label: 'Departments on target', value: countBy(rows, 'on') + ' of ' + rows.filter((r) => r.t > 0).length, note: 'Achieved 100% or more' },
-      { label: 'Departments at 0%', value: String(rows.filter((r) => r.t > 0 && r.a === 0).length), note: 'No team completed' },
-      { label: 'Best performer', value: ranked[0] ? esc(ranked[0].name) : '–', note: ranked[0] ? pct(ranked[0].r) + (ranked[1] ? ', then ' + esc(ranked[1].name) + ' ' + pct(ranked[1].r) : '') : '' },
+      ofTarget('Teams completed', p.a, p.t, 'teams', 'Plant total'),
+      { label: 'Departments on target', value: countBy(rows, 'on') + '<span class="fact-of"> / ' + rows.filter((r) => r.t > 0).length + '</span>', st: shareSt(countBy(rows, 'on'), rows.filter((r) => r.t > 0).length), note: 'Achieved 100% or more' },
+      { label: 'Departments at 0%', value: String(rows.filter((r) => r.t > 0 && r.a === 0).length), st: rows.some((r) => r.t > 0 && r.a === 0) ? 'off' : 'on', note: 'No team completed' },
+      { label: 'Best performer', value: ranked[0] ? esc(ranked[0].name) : '–', st: ranked[0] ? 'on' : undefined, badge: ranked[0] ? pct(ranked[0].r) : '', note: ranked[0] ? pct(ranked[0].r) + (ranked[1] ? ', then ' + esc(ranked[1].name) + ' ' + pct(ranked[1].r) : '') : '' },
       { label: 'Teams still to complete', value: num(Math.max(0, p.t - p.a)), note: 'Against the plant target' }
     ]) + section('Ranking, best to worst', singleTable('lipt', { ranked: true }), {
       lede: p.typed ? 'The plant target of ' + num(p.t) + ' is set on its own in the workbook. Department targets add up to ' + num(p.deptSum) + '.' : ''
@@ -480,9 +487,8 @@
     const pp = M.pair('plant', 'sixSigmaProj'), ps = M.pair('plant', 'sixSigmaStaff');
     const none = M.DEPTS.filter((d) => metrics.every((m) => { const q = M.pair(d.id, m.key); return !(q.t > 0) && !(q.a > 0); }));
     const html = facts([
-      { label: 'Projects completed', value: num(pp.a), note: 'of ' + num(pp.t) + ' certified 12-step projects, ' + pct(M.ratio(pp.a, pp.t)) },
-      { label: 'Certified staff', value: num(ps.a), note: 'of ' + num(ps.t) + ', ' + pct(M.ratio(ps.a, ps.t)) },
-      { label: 'Status', value: tag(M.status(pp.a, pp.t), 'Projects ' + U.STATUS_LABEL[M.status(pp.a, pp.t)].toLowerCase()), note: tag(M.status(ps.a, ps.t), 'Staff ' + U.STATUS_LABEL[M.status(ps.a, ps.t)].toLowerCase()) }
+      ofTarget('Projects completed', pp.a, pp.t, '', 'Certified 12-step projects'),
+      ofTarget('Certified staff', ps.a, ps.t, '', 'Green and black belts')
     ]) + section('Departments with a Six Sigma target', multiTable(metrics, 'sixSigmaProj', { onlyActive: true }), {
       lede: none.length ? 'No target and nothing completed: ' + none.map((d) => esc(d.name)).join(', ') + '.' : ''
     });
@@ -497,7 +503,7 @@
     const planned = rows.filter((r) => r.t > 0);
     const unplanned = rows.filter((r) => !(r.t > 0) && r.a > 0);
     const html = facts([
-      { label: 'Events held', value: num(p.a), note: 'of ' + num(p.t) + ' planned, ' + pct(M.ratio(p.a, p.t)) },
+      ofTarget('Events held', p.a, p.t, '', 'Against events planned'),
       { label: 'Departments with events planned', value: String(planned.length), note: planned.map((r) => esc(r.name)).join(', ') },
       { label: 'Planned events done', value: planned.filter((r) => r.a >= r.t).length + ' of ' + planned.length, note: unplanned.length ? unplanned.map((r) => esc(r.name)).join(', ') + ' also ran one without a target' : '' }
     ]) + section('Events by department', singleTable('vsmKaizen', { onlyActive: true }), { lede: 'Departments with no target and no event are left out.' });
@@ -516,11 +522,11 @@
       '<th scope="col">Observation and action</th><th scope="col" class="num">Opportunities</th></tr></thead><tbody>' +
       log.map((l) => '<tr><td class="nowrap">' + U.dateLabel(l.date) + '</td><th scope="row">' + esc(M.deptName(l.dept)) + '</th><td>' + esc(l.category) +
         '</td><td>' + esc(l.note) + '</td><td class="num">' + num(l.opps) + '</td></tr>').join('') + '</tbody></table></div>'
-      : '<p class="empty">No walks logged here yet. The workbook only holds totals, so the ' + num(w.a) + ' completed walks above have no log entry. Use Update data to log the next one.</p>';
+      : '<p class="empty">No walks logged here yet. The workbook only holds totals, so the ' + num(w.a) + ' completed walks above have no log entry. Use Data entry to log the next one.</p>';
     const html = facts([
-      { label: 'Walks completed', value: num(w.a), note: 'of ' + num(w.t) + ' planned, ' + pct(M.ratio(w.a, w.t)) },
-      { label: 'Opportunities found', value: num(o.a), note: 'of ' + num(o.t) + ', ' + pct(M.ratio(o.a, o.t)) },
-      { label: 'Departments with a walk due', value: walks.filter((r) => r.t > 0 && r.a < r.t).length + ' of ' + walks.filter((r) => r.t > 0).length, note: 'Planned walk not done' },
+      ofTarget('Walks completed', w.a, w.t, '', 'One planned walk per department'),
+      ofTarget('Opportunities found', o.a, o.t, '', 'Plant total'),
+      { label: 'Departments with a walk due', st: 'off', value: walks.filter((r) => r.t > 0 && r.a < r.t).length + ' of ' + walks.filter((r) => r.t > 0).length, note: 'Planned walk not done' },
       { label: 'Opportunities still to find', value: num(Math.max(0, o.t - o.a)), note: opps.filter((r) => r.t > 0 && r.a === 0).length + ' departments at zero' }
     ]) + section('By department', multiTable(metrics, 'wasteWalk')) +
       section('Gemba walk log', logTable);
@@ -540,9 +546,10 @@
     const depts = [...new Set(reg.map((r) => r.dept).filter(Boolean))].sort();
     const f = metrics.map((m) => {
       const p = M.pair('plant', m.key);
-      return { label: m.label, value: num(p.a), note: 'of ' + num(p.t) + ', ' + pct(M.ratio(p.a, p.t)) + '. Department average ' + pct(M.meanDeptAchievement(m.key)) };
+      return ofTarget(m.label, p.a, p.t, '', 'Department average ' + pct(M.meanDeptAchievement(m.key)));
     });
-    f.push({ label: 'Volunteered practices', value: vol.filter((v) => v.status === 'Done').length + ' of ' + vol.length, note: 'Adopted from other Lear plants' });
+    const volDone = vol.filter((v) => v.status === 'Done').length;
+    f.push({ label: 'Volunteered practices', value: volDone + '<span class="fact-of"> / ' + vol.length + '</span>', st: shareSt(volDone, vol.length), badge: pct(vol.length ? volDone / vol.length : null), note: 'Adopted from other Lear plants' });
 
     const opt = (list, cur, all) => '<option value="all">' + all + '</option>' + list.map((x) => '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
     const filters =
@@ -644,7 +651,7 @@
       }).join('') + '</tbody></table></div>';
 
     const html = facts([
-      { label: 'Planned CI capex', value: money(total, 0), note: items.length + ' programmes' },
+      { label: 'Planned CI capex', value: money(total, 0), st: 'info', badge: items.length + ' programmes', note: 'Across all CI initiatives' },
       { label: 'Largest programme', value: items[0] ? money(items[0].capex, 0) : '–', note: items[0] ? esc(items[0].name) : '' , wide: true },
       { label: 'Purchase requisitions', value: String(byReq.length), note: prs.length + ' lines, ' + noAmount + ' not priced' },
       { label: 'Priced amounts', value: Object.keys(totals).map((c) => num(totals[c], 0) + ' ' + esc(c)).join('<br>') || '–', note: 'Kept in their own currency' }

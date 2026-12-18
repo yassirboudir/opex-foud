@@ -4,42 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kenitra Wiring – Operational excellence</title>
-  <script>
-    // Apply the saved colour scheme before first paint.
-    try {
-      var t = localStorage.getItem('kenitra-opex/theme');
-      if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'night';
-      if (t && t !== 'shopfloor') document.documentElement.setAttribute('data-theme', t);
-    } catch (e) {}
-  </script>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <a class="skip" href="#view">Skip to content</a>
 
-  <div class="frame">
-    <nav class="rail" aria-label="Sheets">
-      <div class="mark">
-        <span class="mark-lear">LEAR</span>
-        <span class="mark-site">Kenitra Wiring<br>Continuous improvement</span>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#/scorecard">
+        <span class="brand-logo">LEAR</span>
+        <span class="brand-text">
+          <span class="brand-title">Kenitra (Wiring), operational excellence</span>
+          <span class="brand-sub" id="brandSub"></span>
+        </span>
+      </a>
+      <div class="top-tools">
+        <label class="top-dept"><span>Department</span><select id="topDept"></select></label>
+        <a class="btn-enter" href="#/update">+ Enter data</a>
       </div>
-      <ol class="sheets" id="sheetList"></ol>
-      <a class="rail-entry" href="#/update" id="entryLink">Update data</a>
-      <fieldset class="themes">
-        <legend>Colours</legend>
-        <div class="swatches" id="swatches"></div>
-        <span class="theme-name" id="themeName" aria-hidden="true"></span>
-      </fieldset>
+    </div>
+    <nav class="tabs" aria-label="Sheets">
+      <ul class="tabs-in" id="sheetList"></ul>
     </nav>
+  </header>
 
-    <main class="sheet" id="main">
-      <header class="sheet-head">
-        <h1 class="view-title" id="viewTitle">Scorecard</h1>
-        <dl class="titleblock" id="titleBlock"></dl>
-      </header>
-      <div class="view" id="view" tabindex="-1"></div>
-    </main>
-  </div>
+  <main class="page" id="main">
+    <div class="page-head">
+      <h1 class="view-title" id="viewTitle">Scorecard</h1>
+      <span class="figures" id="figures"></span>
+    </div>
+    <div class="view" id="view" tabindex="-1"></div>
+  </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

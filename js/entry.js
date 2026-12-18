@@ -1,4 +1,4 @@
-/* Update data: every edit is saved in this browser and recalculates all sheets. */
+/* Data entry: every edit is saved in this browser and recalculates all sheets. */
 (function () {
   'use strict';
 

@@ -37,13 +37,12 @@ columns, the script needs a matching change.
 
 ### Editing figures
 
-- **On a department's page.** Open a department (from the scorecard's
-  department list or the **Edit** link in the Departments matrix) and press
-  **Edit figures**. Actual and target become fields, the wires preview the
+- **On a department's page.** Pick a department in the header (or use the
+  **Edit** link in the Departments matrix) and press **Edit figures**. Actual and target become fields, the wires preview the
   change as you type, and nothing is stored until you press Save. On the
   whole-plant page the same button edits plant targets (leave one empty to use
   the department total) and Effectiveness.
-- **On Update data.** 5S scores, monthly savings, waste walks, best practices,
+- **On Data entry** (the green **+ Enter data** button). 5S scores, monthly savings, waste walks, best practices,
   suggestions, purchase requisition lines, and backups.
 
 Edits are saved in the browser
@@ -98,33 +97,14 @@ js/app.js                hash router (#/savings, #/scorecard?dept=Quality, ...)
 scripts/extract_seed.py  workbook to js/data.js
 ```
 
-## Colour schemes
-
-Pick one under **Colours** in the sheet list (at the end of the top strip on a
-phone). The choice is remembered per browser. A first visit from a device set
-to dark mode opens in Night shift.
-
-| Scheme | For |
-|---|---|
-| Shop floor | Default. Grey epoxy ground, aisle-yellow markers |
-| Night shift | Dark. The gemba-room screen and late shifts |
-| Blueprint | Blue linework on drawing paper |
-| HV cable | High-voltage orange on white, copper terminals |
-| Projector | Maximum contrast and thicker wires for a meeting-room screen |
-
-Each scheme is one block of CSS custom properties in `css/styles.css`
-(`:root[data-theme="…"]`), so adding another means copying a block and
-adding a line to `THEMES` in `js/app.js`.
-
 ## Design notes
 
-The page is a drawing sheet on the shop floor: grey epoxy ground, one ruled
-sheet with a title block (plant, period, sheet number, data source), and
-progress drawn as a wire. The coloured conductor runs to the share of target
-reached and ends in a crimp terminal. The upright mark is 100 %. Status always
-has a shape and a label as well as a colour (circle on target, triangle at
-risk, square off target). Aisle yellow marks only the open sheet and keyboard
-focus.
+One colour scheme, modelled on the first HTML prototype: a dark slate header
+with LEAR red, tabs for each workbook sheet, white cards on a light slate page.
+Status is coloured everywhere (green on target, amber at risk, rose off
+target) on card edges, badges, progress bars and table cells, and always comes
+with a label and a shape so it never relies on colour alone. The savings chart
+shows forecast in grey and actual in red, as in the prototype.
 
 The data includes internal figures, staff names and purchase details, so keep
 the repository private.

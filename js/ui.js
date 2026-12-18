@@ -3,7 +3,7 @@
   'use strict';
 
   const M = window.Opex.model;
-  const WIRE_MAX = 1.2; // wire track runs to 120 % so the target mark sits inside it
+  const BAR_MAX = 1; // the bar is full at 100 % of target
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v)
@@ -58,8 +58,7 @@
     return '<span class="tag t-' + st + '">' + glyph(st) + esc(label || STATUS_LABEL[st]) + '</span>';
   }
 
-  // A conductor that runs as far as achievement, ending in a terminal.
-  // The vertical mark is the target (100 %).
+  // Progress bar coloured by status; full at 100 % of target.
   function wire(a, t, opts) {
     const o = opts || {};
     const st = M.status(a, t);
@@ -68,15 +67,16 @@
       return '<span class="' + cls + ' wire-none" aria-hidden="true"></span>';
     }
     const r = a / t;
-    const f = Math.max(0, Math.min(r, WIRE_MAX)) / WIRE_MAX * 100;
+    const f = Math.max(0, Math.min(r, BAR_MAX)) / BAR_MAX * 100;
     return '<span class="' + cls + '" data-st="' + st + '" style="--f:' + f.toFixed(2) + '%" role="img" aria-label="' +
       esc(pct(r) + ' of target') + '"><span class="wire-c"></span><span class="wire-t"></span></span>';
   }
 
-  // Ruled strip of facts, styled like the drawing title block.
+  // Stat cards. it.st colours the card by status; it.badge is the corner chip.
   function facts(items) {
     return '<dl class="facts">' + items.map((it) =>
-      '<div class="fact' + (it.wide ? ' fact-wide' : '') + '"><dt>' + esc(it.label) + '</dt><dd>' +
+      '<div class="fact' + (it.wide ? ' fact-wide' : '') + (it.st ? ' f-' + it.st : '') + '">' +
+      '<dt><span>' + esc(it.label) + '</span>' + (it.badge ? '<span class="chip c-' + (it.st || 'none') + '">' + esc(it.badge) + '</span>' : '') + '</dt><dd>' +
       '<span class="fact-v">' + it.value + '</span>' +
       (it.note ? '<span class="fact-n">' + it.note + '</span>' : '') + '</dd></div>'
     ).join('') + '</dl>';
