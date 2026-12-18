@@ -92,7 +92,7 @@ js/data.js               generated seed data, do not edit by hand
 js/model.js              state, persistence and every calculation
 js/ui.js                 formatting, status tags, the wire progress bar
 js/views.js              one function per sheet
-js/entry.js              Update data page
+js/entry.js              Data entry page
 js/app.js                hash router (#/savings, #/scorecard?dept=Quality, ...)
 scripts/extract_seed.py  workbook to js/data.js
 ```
