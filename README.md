@@ -35,7 +35,18 @@ Volunteered Practices). Those sheets are the source of truth: the workbook's
 found by department name. If a sheet is renamed or a table moves to other
 columns, the script needs a matching change.
 
-Edits made on the **Update data** page are saved in the browser
+### Editing figures
+
+- **On a department's page.** Open a department (from the scorecard's
+  department list or the **Edit** link in the Departments matrix) and press
+  **Edit figures**. Actual and target become fields, the wires preview the
+  change as you type, and nothing is stored until you press Save. On the
+  whole-plant page the same button edits plant targets (leave one empty to use
+  the department total) and Effectiveness.
+- **On Update data.** 5S scores, monthly savings, waste walks, best practices,
+  suggestions, purchase requisition lines, and backups.
+
+Edits are saved in the browser
 (`localStorage`), so they stay on that computer and in that browser only.
 Use **Export backup** and **Import backup** to move them. To share one live set
 of figures between several people, the next step is a small backend
@@ -86,6 +97,24 @@ js/entry.js              Update data page
 js/app.js                hash router (#/savings, #/scorecard?dept=Quality, ...)
 scripts/extract_seed.py  workbook to js/data.js
 ```
+
+## Colour schemes
+
+Pick one under **Colours** in the sheet list (at the end of the top strip on a
+phone). The choice is remembered per browser. A first visit from a device set
+to dark mode opens in Night shift.
+
+| Scheme | For |
+|---|---|
+| Shop floor | Default. Grey epoxy ground, aisle-yellow markers |
+| Night shift | Dark. The gemba-room screen and late shifts |
+| Blueprint | Blue linework on drawing paper |
+| HV cable | High-voltage orange on white, copper terminals |
+| Projector | Maximum contrast and thicker wires for a meeting-room screen |
+
+Each scheme is one block of CSS custom properties in `css/styles.css`
+(`:root[data-theme="…"]`), so adding another means copying a block and
+adding a line to `THEMES` in `js/app.js`.
 
 ## Design notes
 

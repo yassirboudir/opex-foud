@@ -63,7 +63,7 @@
     const html =
       '<p class="lede">Changes are saved in this browser only and recalculate every sheet straight away. Export a backup to move them to another computer.</p>' +
 
-      U.section('Department figures', '<form id="fKpi" class="form">' +
+      U.section('Department figures', '<p class="hint">You can also edit a department straight from its scorecard with Edit figures.</p><form id="fKpi" class="form">' +
         '<label class="field inline"><span>Department</span><select id="kpiDept">' + deptOptions(pick.dept, true) + '</select></label>' +
         '<div id="kpiFields" class="table-wrap">' + kpiFields() + '</div>' +
         '<div class="actions"><button type="submit" class="btn primary">Save figures</button></div></form>') +

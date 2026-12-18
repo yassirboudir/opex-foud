@@ -4,6 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kenitra Wiring – Operational excellence</title>
+  <script>
+    // Apply the saved colour scheme before first paint.
+    try {
+      var t = localStorage.getItem('kenitra-opex/theme');
+      if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'night';
+      if (t && t !== 'shopfloor') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -17,6 +25,11 @@
       </div>
       <ol class="sheets" id="sheetList"></ol>
       <a class="rail-entry" href="#/update" id="entryLink">Update data</a>
+      <fieldset class="themes">
+        <legend>Colours</legend>
+        <div class="swatches" id="swatches"></div>
+        <span class="theme-name" id="themeName" aria-hidden="true"></span>
+      </fieldset>
     </nav>
 
     <main class="sheet" id="main">

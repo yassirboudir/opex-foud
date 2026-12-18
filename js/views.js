@@ -66,69 +66,147 @@
 
   function countBy(rows, st) { return rows.filter((r) => r.st === st).length; }
 
-  /* ---------- Scorecard ---------- */
+  /* ---------- Scorecard, with edit mode for each department ---------- */
+
+  const val = (inp) => (inp.value === '' || isNaN(+inp.value) ? 0 : +inp.value);
 
   function scorecard(params) {
     const dept = params.dept && M.DEPTS.some((d) => d.id === params.dept) ? params.dept : 'plant';
     const isPlant = dept === 'plant';
+    const editing = params.edit === '1';
+    const base = isPlant ? '#/scorecard' : '#/scorecard?dept=' + encodeURIComponent(dept);
     const rows = [];
 
     if (isPlant) {
       const s = M.savings('CI SAVINGS');
-      rows.push({ group: 'Savings', name: 'CI documented savings (OIP)', sheet: 'savings', a: s.ytdA, t: s.ytdF, st: s.st,
+      rows.push({ key: 'ciSavings', group: 'Savings', name: 'CI documented savings (OIP)', sheet: 'savings', a: s.ytdA, t: s.ytdF, st: s.st,
         numbers: '<span class="at"><b>' + money(s.ytdA) + '</b><span class="at-of"> / ' + money(s.ytdF) + '</span></span>',
-        note: 'YTD actual against forecast for the ' + s.months + ' months reported' });
+        note: editing ? 'Monthly savings are edited on Update data' : 'YTD actual against forecast for the ' + s.months + ' months reported' });
     }
     M.KPIS.forEach((k) => {
       const p = M.pair(dept, k.key);
-      rows.push({ group: k.group, name: k.name, sheet: k.sheet, a: p.a, t: p.t, st: M.status(p.a, p.t),
+      rows.push({ key: k.key, unit: k.unit, group: k.group, name: k.name, sheet: k.sheet, a: p.a, t: p.t, st: M.status(p.a, p.t),
+        typed: p.typed, deptSum: p.deptSum,
         numbers: at(p.a, p.t, k.unit),
-        note: isPlant && p.typed ? 'Plant target set separately; departments add up to ' + num(p.deptSum) : '' });
+        note: isPlant && editing ? 'Leave the target empty to use the department total, ' + num(p.deptSum)
+          : (isPlant && p.typed ? 'Plant target set separately; departments add up to ' + num(p.deptSum) : '') });
     });
     if (isPlant && M.state.effectiveness) {
       const [a, t] = M.state.effectiveness;
-      rows.push({ group: 'Other', name: 'Effectiveness', sheet: 'update', a, t, st: M.status(a, t),
+      rows.push({ key: 'eff', unit: '%', group: 'Other', name: 'Effectiveness', sheet: 'update', a, t, st: M.status(a, t),
         numbers: '<span class="at"><b>' + num(a, 1) + '%</b><span class="at-of"> / ' + num(t, 0) + '%</span></span>',
         note: 'Typed in the workbook, not calculated' });
     }
 
+    // In edit mode the numbers become fields; the wire previews as you type.
+    const input = (r, i, value, extra) =>
+      '<input type="number" min="0" step="any" inputmode="decimal" class="kpi-in" data-i="' + i + '" value="' + esc(value) + '"' +
+      (extra || '') + ' aria-label="' + (i === 0 ? 'Actual' : 'Target') + ', ' + esc(r.name) + '">';
+    const editNumbers = (r) => {
+      if (r.key === 'ciSavings') return r.numbers;
+      const unit = '<span class="kpi-unit">' + esc(r.unit || '') + '</span>';
+      if (r.key === 'eff') return input(r, 0, r.a) + '<span class="at-of">/</span>' + input(r, 1, r.t) + unit;
+      if (isPlant) {
+        return '<b class="kpi-sum" data-a="' + r.a + '">' + num(r.a) + '</b><span class="at-of">/</span>' +
+          input(r, 1, r.typed ? r.t : '', ' placeholder="' + esc(r.deptSum) + '"') + unit;
+      }
+      return input(r, 0, r.a) + '<span class="at-of">/</span>' + input(r, 1, r.t) + unit;
+    };
+
     const scored = rows.filter((r) => r.t > 0);
     const on = countBy(scored, 'on'), risk = countBy(scored, 'risk'), off = countBy(scored, 'off');
-
     const groups = [];
     rows.forEach((r) => { if (!groups.includes(r.group)) groups.push(r.group); });
 
     const list = groups.map((g) => {
       const items = rows.filter((r) => r.group === g).map((r) =>
-        '<li class="kpi">' +
+        '<li class="kpi' + (editing && r.key !== 'ciSavings' ? ' is-edit' : '') + '" data-key="' + r.key + '">' +
         '<a class="kpi-name" href="#/' + r.sheet + '">' + esc(r.name) + '</a>' +
         '<span class="kpi-wire">' + wire(r.a, r.t) + '</span>' +
-        '<span class="kpi-num">' + r.numbers + '</span>' +
+        '<span class="kpi-num">' + (editing ? editNumbers(r) : r.numbers) + '</span>' +
         '<span class="kpi-pct">' + (r.t > 0 ? pct(r.a / r.t) : '–') + '</span>' +
         '<span class="kpi-st">' + tag(r.st) + '</span>' +
-        (r.note ? '<span class="kpi-note">' + esc(r.note) + '</span>' : '') +
+        (r.note ? '<span class="kpi-note">' + (editing && r.key === 'ciSavings' ? '<a href="#/update">' + esc(r.note) + '</a>' : esc(r.note)) + '</span>' : '') +
         '</li>').join('');
       return '<li class="kpi-group"><h3>' + esc(g) + '</h3><ul>' + items + '</ul></li>';
     }).join('');
 
     const options = '<option value="plant"' + (isPlant ? ' selected' : '') + '>Whole plant</option>' +
       M.DEPTS.map((d) => '<option value="' + esc(d.id) + '"' + (d.id === dept ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('');
+    const who = isPlant ? 'plant targets' : M.deptName(dept) + ' figures';
 
-    const html =
+    const head =
       '<div class="lead-row">' +
-        '<p class="verdict"><span class="verdict-n">' + on + ' of ' + scored.length + '</span> indicators on target' +
+        '<p class="verdict">' + on + ' of ' + scored.length + ' indicators on target' +
         '<span class="verdict-rest">' + risk + ' at risk, ' + off + ' off target</span></p>' +
-        '<label class="field inline"><span>Department</span><select id="deptPick">' + options + '</select></label>' +
-      '</div>' +
-      '<div class="legend" aria-hidden="true"><span class="legend-wire">' + wire(0.6, 1) + '</span> Wire runs to the share of target reached; the upright mark is 100%.</div>' +
-      '<ol class="kpis">' + list + '</ol>';
+        '<div class="lead-tools">' +
+          '<label class="field inline"><span>Department</span><select id="deptPick"' + (editing ? ' disabled' : '') + '>' + options + '</select></label>' +
+          (editing ? '' : '<a class="btn" href="' + base + (isPlant ? '?' : '&') + 'edit=1" id="editBtn">' + (isPlant ? 'Edit plant targets' : 'Edit figures') + '</a>') +
+        '</div>' +
+      '</div>';
+
+    const legend = '<div class="legend" aria-hidden="true"><span class="legend-wire">' + wire(0.6, 1) + '</span> Wire runs to the share of target reached; the upright mark is 100%.</div>';
+
+    const html = editing
+      ? head + '<form id="editForm" class="edit-form" novalidate>' +
+          '<p class="edit-intro">Editing ' + esc(who) + '. ' + (isPlant ? 'Plant actuals are the sum of departments.' : 'Actual first, then target.') + ' The wires update as you type; nothing is saved until you press Save.</p>' +
+          '<ol class="kpis">' + list + '</ol>' +
+          '<div class="edit-bar"><span class="edit-bar-text">Editing ' + esc(who) + '</span>' +
+          '<a class="btn" href="' + base + '">Cancel</a><button type="submit" class="btn primary">Save ' + esc(who) + '</button></div>' +
+        '</form>'
+      : head + legend + '<ol class="kpis">' + list + '</ol>';
 
     return {
       html,
       mount(root) {
-        root.querySelector('#deptPick').addEventListener('change', (e) => {
+        const pickEl = root.querySelector('#deptPick');
+        pickEl.addEventListener('change', (e) => {
           location.hash = e.target.value === 'plant' ? '#/scorecard' : '#/scorecard?dept=' + encodeURIComponent(e.target.value);
         });
+        if (!editing) return;
+
+        const form = root.querySelector('#editForm');
+        const readRow = (li) => {
+          const ins = li.querySelectorAll('.kpi-in');
+          const sum = li.querySelector('.kpi-sum');
+          const tIn = li.querySelector('.kpi-in[data-i="1"]');
+          const aIn = li.querySelector('.kpi-in[data-i="0"]');
+          const a = sum ? +sum.dataset.a : (aIn ? val(aIn) : 0);
+          const t = tIn ? (tIn.value === '' && tIn.placeholder !== '' ? +tIn.placeholder : val(tIn)) : 0;
+          return { a, t, ins };
+        };
+        form.addEventListener('input', (e) => {
+          const li = e.target.closest('.kpi');
+          if (!li) return;
+          const { a, t } = readRow(li);
+          const st = M.status(a, t);
+          li.querySelector('.kpi-wire').innerHTML = wire(a, t);
+          li.querySelector('.kpi-pct').textContent = t > 0 ? pct(a / t) : '–';
+          li.querySelector('.kpi-st').innerHTML = tag(st);
+          li.classList.add('changed');
+        });
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          form.querySelectorAll('.kpi.is-edit').forEach((li) => {
+            const key = li.dataset.key;
+            const tIn = li.querySelector('.kpi-in[data-i="1"]');
+            const aIn = li.querySelector('.kpi-in[data-i="0"]');
+            if (key === 'eff') {
+              M.state.effectiveness = [val(aIn), val(tIn)];
+            } else if (isPlant) {
+              M.state.plantTargets = M.state.plantTargets || {};
+              if (tIn.value === '') delete M.state.plantTargets[key];
+              else M.state.plantTargets[key] = val(tIn);
+            } else {
+              M.state.kpis[key][dept] = [val(aIn), val(tIn)];
+            }
+          });
+          const saved = M.persist();
+          U.toast(saved ? 'Saved ' + who : 'Saved for this visit only. This browser is blocking storage.');
+          location.hash = base;
+        });
+        const first = form.querySelector('.kpi-in');
+        if (first) first.focus({ preventScroll: true });
       }
     };
   }
@@ -137,18 +215,21 @@
 
   function matrix() {
     const head = '<tr><th scope="col">Department</th>' + M.KPIS.map((k) =>
-      '<th scope="col" class="num"><abbr title="' + esc(k.name) + '">' + esc(k.short) + '</abbr></th>').join('') + '</tr>';
+      '<th scope="col" class="num"><abbr title="' + esc(k.name) + '">' + esc(k.short) + '</abbr></th>').join('') + '<th scope="col"><span class="vh">Edit</span></th></tr>';
     const cell = (p) => {
       const st = M.status(p.a, p.t);
       return '<td class="num m-' + st + '" title="' + esc(U.STATUS_LABEL[st] + (p.t > 0 ? ', ' + pct(p.a / p.t) : '')) + '">' +
         U.glyph(st) + '<b>' + num(p.a) + '</b><span class="at-of">/' + num(p.t) + '</span></td>';
     };
+    const edit = (href, label) => '<td class="row-edit"><a href="' + href + '" aria-label="' + esc(label) + '">Edit</a></td>';
     const body = M.DEPTS.map((d) => '<tr><th scope="row"><a href="#/scorecard?dept=' + encodeURIComponent(d.id) + '">' + esc(d.name) + '</a></th>' +
-      M.KPIS.map((k) => cell(M.pair(d.id, k.key))).join('') + '</tr>').join('');
-    const foot = '<tr><th scope="row"><a href="#/scorecard">Plant</a></th>' + M.KPIS.map((k) => cell(M.pair('plant', k.key))).join('') + '</tr>';
+      M.KPIS.map((k) => cell(M.pair(d.id, k.key))).join('') +
+      edit('#/scorecard?dept=' + encodeURIComponent(d.id) + '&edit=1', 'Edit ' + d.name + ' figures') + '</tr>').join('');
+    const foot = '<tr><th scope="row"><a href="#/scorecard">Plant</a></th>' + M.KPIS.map((k) => cell(M.pair('plant', k.key))).join('') +
+      edit('#/scorecard?edit=1', 'Edit plant targets') + '</tr>';
 
     const html = '<p class="lede">Actual over target for every department, as in the workbook\'s data collection sheet. ' +
-      'Open a department to see its scorecard.</p>' +
+      'Open a department to see its scorecard, or use Edit to change its figures.</p>' +
       '<div class="table-wrap"><table class="grid matrix"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<p class="key">' + ['on', 'risk', 'off', 'none'].map((s) => tag(s)).join('') + '</p>';
     return { html };

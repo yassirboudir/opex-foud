@@ -24,6 +24,40 @@
   ];
   const UPDATE = { id: 'update', name: 'Update data', view: 'update', sub: 'Edit figures, log walks and practices, back up' };
 
+  // Colour schemes: [id, name, ground, sheet, accent] for the swatch.
+  const THEMES = [
+    ['shopfloor', 'Shop floor', '#e2e6e1', '#fbfcfa', '#f2c230'],
+    ['night', 'Night shift', '#121815', '#1a211e', '#f2c230'],
+    ['blueprint', 'Blueprint', '#d5dee9', '#f4f7fb', '#13325c'],
+    ['hv', 'HV cable', '#e4e2de', '#ffffff', '#f26b1d'],
+    ['projector', 'Projector', '#c9c9c9', '#ffffff', '#000000']
+  ];
+  const THEME_KEY = 'kenitra-opex/theme';
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') || 'shopfloor';
+  }
+
+  function setTheme(id) {
+    if (id === 'shopfloor') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', id);
+    try { window.localStorage.setItem(THEME_KEY, id); } catch (e) { /* not saved, still applied */ }
+    drawSwatches();
+    // Charts read colours from CSS, but redraw so hover states reset cleanly.
+    if (current && current.onResize) current.onResize(document.getElementById('view'));
+  }
+
+  function drawSwatches() {
+    const cur = currentTheme();
+    document.getElementById('swatches').innerHTML = THEMES.map(([id, name, g, sh, ac]) =>
+      '<label class="sw" title="' + esc(name) + '">' +
+      '<input type="radio" name="theme" value="' + id + '"' + (id === cur ? ' checked' : '') + '>' +
+      '<span class="sw-chip" style="--g:' + g + ';--s:' + sh + ';--a:' + ac + '"></span>' +
+      '<span class="vh">' + esc(name) + '</span></label>').join('');
+    const t = THEMES.find((x) => x[0] === cur);
+    document.getElementById('themeName').textContent = t ? t[1] : '';
+  }
+
   let current = null;
   let lastRoute = '';
 
@@ -69,8 +103,10 @@
   function render(opts) {
     const o = opts || {};
     const { sheet, params, key } = parse();
-    const routeChanged = key !== lastRoute;
-    lastRoute = key;
+    // Switching a page in or out of edit mode keeps your place on it.
+    const base = key.replace(/([?&])edit=1(&|$)/, (m, a, b) => (b ? a : '')).replace(/[?&]$/, '');
+    const routeChanged = base !== lastRoute;
+    lastRoute = base;
     const y = window.scrollY;
 
     let title = sheet.name;
@@ -100,7 +136,11 @@
     }, 150);
   });
   window.addEventListener('hashchange', () => render());
+  document.getElementById('swatches').addEventListener('change', (e) => {
+    if (e.target.name === 'theme') setTheme(e.target.value);
+  });
+  drawSwatches();
 
-  window.Opex.app = { render, SHEETS };
+  window.Opex.app = { render, SHEETS, setTheme, THEMES };
   render({ initial: true });
 })();
